@@ -79,6 +79,19 @@ impl DiskCorpus<RedbDb> {
     pub fn new<P : AsRef<Path>>(path : P) -> TeangaResult<DiskCorpus<RedbDb>> {
         DiskCorpus::with_db(open_redb_db(path)?)
     }
+
+    /// Create a new corpus, bounding the memory used by the database's page cache
+    ///
+    /// # Arguments
+    /// * `path` - The path to the database
+    /// * `cache_size_bytes` - The maximum size of the page cache in bytes
+    ///
+    /// # Returns
+    /// A new corpus object
+    ///
+    pub fn new_with_cache_size<P : AsRef<Path>>(path : P, cache_size_bytes : usize) -> TeangaResult<DiskCorpus<RedbDb>> {
+        DiskCorpus::with_db(open_redb_db_with_cache_size(path, cache_size_bytes)?)
+    }
 }
 
 impl DiskCorpus<PathAsDB> {
@@ -469,6 +482,16 @@ pub fn open_redb_db<P: AsRef<Path>>(path : P) -> TeangaResult<RedbDb> {
         Database::create(path)?
     };
     Ok(RedbDb(db))
+}
+
+/// As [`open_redb_db`], but with a page cache of at most `cache_size_bytes`
+/// (redb's default is 1GiB).
+#[cfg(feature = "redb")]
+pub fn open_redb_db_with_cache_size<P: AsRef<Path>>(path : P, cache_size_bytes : usize) -> TeangaResult<RedbDb> {
+    let mut builder = redb::Builder::new();
+    builder.set_cache_size(cache_size_bytes);
+    // `create` also opens an existing database
+    Ok(RedbDb(builder.create(path)?))
 }
 
 /// A path that opens a new connection to the database each time it is used. 
